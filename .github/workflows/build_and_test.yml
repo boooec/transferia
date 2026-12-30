@@ -1,67 +1,92 @@
-name: Check previously unreported test packages
+name: Run Build and Test
 
 on:
   push:
-    branches: [ci-discover-go-tests]
-
-permissions:
-  contents: read
+    branches:
+      - "ci-discover-go-tests"
+  pull_request:
+    branches:
+      - "*"
 
 jobs:
-  probe:
-    name: probe / ${{ matrix.name }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {"name": "unit-1", "yt": false, "e2e": false, "packages": "./pkg/abstract2 ./pkg/csv ./pkg/debezium/mysql/tests ./pkg/debezium/parameters ./pkg/debezium/ydb/tests ./pkg/logging/batching_logger ./pkg/parsers/registry/cloudevents/engine ./pkg/parsers/registry/confluentschemaregistry/engine/protobuf_extractor ./pkg/parsers/registry/protobuf/protoparser ./pkg/providers/bigquery ./pkg/providers/delta/types ./pkg/providers/opensearch ./pkg/providers/oracle/replication/log_miner ./pkg/providers/ydb/metrics ./pkg/snapshot/progress_tracker ./pkg/stats/replication_pending ./pkg/ytclient"}
-          - {"name": "unit-2", "yt": false, "e2e": false, "packages": "./pkg/abstract2/events ./pkg/debezium ./pkg/debezium/packer ./pkg/debezium/pg/tests ./pkg/errors ./pkg/parsers ./pkg/parsers/registry/cloudlogging/engine ./pkg/parsers/registry/debezium/engine ./pkg/parsers/registry/raw_to_table/engine ./pkg/providers/delta ./pkg/providers/eventhub ./pkg/providers/oracle ./pkg/providers/ydb ./pkg/providers/ydb/schema ./pkg/stats ./pkg/stats/replication_source_checked_at"}
-          - {"name": "unit-3", "yt": false, "e2e": false, "packages": "./pkg/coordinator/s3coordinator ./pkg/debezium/mysql ./pkg/debezium/packer/lightning_cache ./pkg/debezium/typeutil ./pkg/kv ./pkg/parsers/registry/audittrailsv1/engine ./pkg/parsers/registry/confluentschemaregistry/engine ./pkg/parsers/registry/json/engine ./pkg/providers/airbyte ./pkg/providers/delta/protocol ./pkg/providers/eventhub/metrics ./pkg/providers/oracle/common ./pkg/providers/ydb/cdc ./pkg/runtime/local/replicationstrategy ./pkg/stats/replication_blocked_since ./pkg/transferparams"}
-          - {"name": "s3-1", "yt": false, "e2e": false, "packages": "./pkg/providers/s3/encryption ./pkg/providers/s3/reader ./pkg/providers/s3/reader/reader_error ./pkg/providers/s3/reader/registry/json ./pkg/providers/s3/reader/registry/nginx ./pkg/providers/s3/reader/registry/proto ./pkg/providers/s3/s3util/coordinator_utils ./pkg/providers/s3/s3util/effective_worker_num ./pkg/providers/s3/s3util/lr_window/r_window ./pkg/providers/s3/s3util/ordered_multimap ./pkg/providers/s3/s3util/synthetic_partition ./pkg/providers/s3/source ./pkg/providers/s3/storage ./pkg/providers/s3/tests_with_recipe/sharding_storage ./pkg/providers/s3/v1/sink"}
-          - {"name": "s3-2", "yt": false, "e2e": false, "packages": "./pkg/providers/s3/model ./pkg/providers/s3/reader/estimators ./pkg/providers/s3/reader/registry/csv ./pkg/providers/s3/reader/registry/line ./pkg/providers/s3/reader/registry/parquet ./pkg/providers/s3/reader/s3raw ./pkg/providers/s3/s3util/dispatcher ./pkg/providers/s3/s3util/lr_window/l_window ./pkg/providers/s3/s3util/object_fetcher ./pkg/providers/s3/s3util/s3sess ./pkg/providers/s3/sink ./pkg/providers/s3/source/sharded_replication_test ./pkg/providers/s3/storage/s3_shared_memory ./pkg/providers/s3/v1/model ./pkg/providers/s3/v1/sink/queue_to_s3_sink"}
-          - {"name": "other-1", "yt": false, "e2e": false, "packages": "./recipe/mongo/example/recipe_usage ./recipe/mongo/test/5.0 ./tests/canon ./tests/canon/mongo ./tests/canon/oracle ./tests/canon/s3/csv ./tests/canon/s3/parquet ./tests/canon/ydb ./tests/helpers/storage ./tests/storage/mysql/permissions"}
-          - {"name": "other-2", "yt": false, "e2e": false, "packages": "./recipe/mongo/test/4.4 ./recipe/mongo/test/6.0 ./tests/canon/clickhouse ./tests/canon/mysql ./tests/canon/postgres ./tests/canon/s3/jsonline ./tests/canon/sequences ./tests/helpers/proxies/http_proxy ./tests/large/docker-compose ./tests/tcrecipes/azure"}
-          - {"name": "yt-1", "yt": true, "e2e": true, "packages": "./tests/canon/yt ./tests/e2e/mongo2yt/rotator/cases/cleanup/drop/rotation/day/use_static_table/true/target_table_type/dynamic ./tests/e2e/mysql2yt/json_canonical ./tests/e2e/pg2yt/cleanup_replace ./tests/e2e/pg2yt/raw_grouper_transformer ./tests/e2e/pg2yt/sql_transformer ./tests/e2e/ydb2yt/snapshot ./tests/e2e/yt2ch_async/type_conversion"}
-          - {"name": "yt-2", "yt": true, "e2e": true, "packages": "./tests/e2e/ch2yt/static_table ./tests/e2e/mongo2yt/rotator/cases/cleanup/drop/rotation/day/use_static_table/true/target_table_type/static ./tests/e2e/mysql2yt/no_pkey ./tests/e2e/pg2yt/data_objects ./tests/e2e/pg2yt/raw_grouper_transformer_with_stat ./tests/e2e/pg2yt/static_on_snapshot/disable_cleanup ./tests/e2e/ydb2yt/static ./tests/e2e/yt2ch_async/yt_dict_transformer"}
-          - {"name": "yt-3", "yt": true, "e2e": true, "packages": "./tests/e2e/kafka2yt/cloudevents ./tests/e2e/mongo2yt/rotator/cases/cleanup/drop/rotation/none/use_static_table/false/target_table_type/dynamic ./tests/e2e/mysql2yt/non_utf8_charset ./tests/e2e/pg2yt/dblog_resume ./tests/e2e/pg2yt/relocator_trigger ./tests/e2e/pg2yt/static_on_snapshot/empty_tables ./tests/e2e/ydb2yt/system_fields_adder ./tests/e2e/yt2pg/snapshot"}
-          - {"name": "yt-4", "yt": true, "e2e": true, "packages": "./tests/e2e/kafka2yt/parser__raw_to_table_row ./tests/e2e/mongo2yt/rotator/cases/cleanup/drop/rotation/none/use_static_table/false/target_table_type/static ./tests/e2e/mysql2yt/replication ./tests/e2e/pg2yt/enum ./tests/e2e/pg2yt/replication ./tests/e2e/pg2yt/static_on_snapshot/many_tables ./tests/e2e/ydb2yt/system_table ./tests/e2e/yt2pg/ypath_column_filter"}
-          - {"name": "yt-5", "yt": true, "e2e": true, "packages": "./tests/e2e/kafka2yt/schema_registry_json_parser_test ./tests/e2e/mongo2yt/rotator/cases/cleanup/drop/rotation/none/use_static_table/true/target_table_type/dynamic ./tests/e2e/mysql2yt/snapshot ./tests/e2e/pg2yt/index ./tests/e2e/pg2yt/rotation ./tests/e2e/pg2yt/static_on_snapshot/replace_cleanup ./tests/e2e/ydb2yt/yson ./tests/e2e/yt2s3/bigtable"}
-          - {"name": "yt-6", "yt": true, "e2e": true, "packages": "./tests/e2e/mongo2yt/data_objects ./tests/e2e/mongo2yt/rotator/cases/cleanup/drop/rotation/none/use_static_table/true/target_table_type/static ./tests/e2e/mysql2yt/update ./tests/e2e/pg2yt/json_number_root ./tests/e2e/pg2yt/schema_change ./tests/e2e/pg2yt/static_on_snapshot/snapshot_bigstring ./tests/e2e/yt2ch/bigtable ./tests/e2e/yt2s3/skip_non_strict_tables"}
-          - {"name": "yt-7", "yt": true, "e2e": true, "packages": "./tests/e2e/mongo2yt/rotator/cases/cleanup/disable/rotation/day/target_table_type/dynamic/use_static_table/false ./tests/e2e/mysql2yt/all_datatypes ./tests/e2e/mysql2yt/update_minimal ./tests/e2e/pg2yt/need_archive ./tests/e2e/pg2yt/simple ./tests/e2e/pg2yt/textarray ./tests/e2e/yt2ch/sharded_snapshot ./tests/e2e/yt2ydb/snapshot"}
-          - {"name": "yt-8", "yt": true, "e2e": true, "packages": "./tests/e2e/mongo2yt/rotator/cases/cleanup/disable/rotation/day/target_table_type/dynamic/use_static_table/true ./tests/e2e/mysql2yt/all_types ./tests/e2e/mysql2yt/views ./tests/e2e/pg2yt/no_pkey ./tests/e2e/pg2yt/simple_with_transformer ./tests/e2e/pg2yt/wal_table ./tests/e2e/yt2ch/snapshot ./tests/e2e/yt2ydb/snapshot/predefined_schema"}
-          - {"name": "yt-9", "yt": true, "e2e": true, "packages": "./tests/e2e/mongo2yt/rotator/cases/cleanup/disable/rotation/day/target_table_type/static ./tests/e2e/mysql2yt/alters ./tests/e2e/pg2kafka2yt/debezium ./tests/e2e/pg2yt/number_to_float_transformer ./tests/e2e/pg2yt/snapshot ./tests/e2e/pg2yt/with_views ./tests/e2e/yt2ch/snapshottsv1 ./tests/e2e/yt2yt/copy"}
-          - {"name": "yt-10", "yt": true, "e2e": true, "packages": "./tests/e2e/mongo2yt/rotator/cases/cleanup/disable/rotation/none/target_table_type/dynamic/use_static_table/false ./tests/e2e/mysql2yt/collapse ./tests/e2e/pg2kafka2yt/ysr_policy_optional_friendly ./tests/e2e/pg2yt/partitioned_tables ./tests/e2e/pg2yt/snapshot_and_replication ./tests/e2e/pg2yt/yt_static ./tests/e2e/yt2ch/type_conversion"}
-          - {"name": "yt-11", "yt": true, "e2e": true, "packages": "./tests/e2e/mongo2yt/rotator/cases/cleanup/disable/rotation/none/target_table_type/dynamic/use_static_table/true ./tests/e2e/mysql2yt/data_objects ./tests/e2e/pg2yt/alters ./tests/e2e/pg2yt/pkey_jsonb ./tests/e2e/pg2yt/snapshot_incremental ./tests/e2e/s32yt/access_denied ./tests/e2e/yt2ch/yt_dict_transformer"}
-          - {"name": "yt-12", "yt": true, "e2e": true, "packages": "./tests/e2e/mongo2yt/rotator/cases/cleanup/disable/rotation/none/target_table_type/static ./tests/e2e/mysql2yt/date_time ./tests/e2e/pg2yt/bulk_jsonb_pkey ./tests/e2e/pg2yt/pkey_jsonb2 ./tests/e2e/pg2yt/snapshot_incremental_sharded ./tests/e2e/sample2yt/cleanup_destination ./tests/e2e/yt2ch_async/bigtable"}
-          - {"name": "yt-13", "yt": true, "e2e": true, "packages": "./tests/e2e/mongo2yt/rotator/cases/cleanup/drop/rotation/day/use_static_table/false/target_table_type/dynamic ./tests/e2e/mysql2yt/decimal ./tests/e2e/pg2yt/canon_replication ./tests/e2e/pg2yt/pkey_update ./tests/e2e/pg2yt/snapshot_serde_via_debezium ./tests/e2e/ydb2yt/interval ./tests/e2e/yt2ch_async/snapshot"}
-          - {"name": "yt-14", "yt": true, "e2e": true, "packages": "./tests/e2e/mongo2yt/rotator/cases/cleanup/drop/rotation/day/use_static_table/false/target_table_type/static ./tests/e2e/mysql2yt/json ./tests/e2e/pg2yt/cdc_partial_activate ./tests/e2e/pg2yt/raw_cdc_grouper_transformer ./tests/e2e/pg2yt/special_cases ./tests/e2e/ydb2yt/replication ./tests/e2e/yt2ch_async/snapshottsv1"}
-          - {"name": "e2e-1", "yt": false, "e2e": true, "packages": "./tests/e2e/ch2ch/db_complex_name ./tests/e2e/kafka2s3/default_partitioner ./tests/e2e/mongo2ydb/data_objects ./tests/e2e/mysql2mysql/comment ./tests/e2e/mysql2mysql/no_auto_value_on_zero ./tests/e2e/oracle2clickhouse/snapshot ./tests/e2e/pg2mock/copy_from ./tests/e2e/pg2mock/slot_monitor_without_slot ./tests/e2e/s32ch/replication/thousands_csv_sqs ./tests/e2e/ydb2pg/snapshot_and_replication"}
-          - {"name": "e2e-2", "yt": false, "e2e": true, "packages": "./tests/e2e/ch2ch/incremental_many_shards ./tests/e2e/kafka2s3/multi_pipeline ./tests/e2e/mongo2ydb/not_valid_json ./tests/e2e/mysql2mysql/connection_limit ./tests/e2e/mysql2mysql/partitioned_table ./tests/e2e/oracle2mysql/sharded_snapshot ./tests/e2e/pg2mock/debezium/debezium_replication ./tests/e2e/pg2mock/slot_rows_removed ./tests/e2e/s32ch/snapshot_csv/gzip ./tests/e2e/ydb2pg/underlay"}
-          - {"name": "e2e-3", "yt": false, "e2e": true, "packages": "./tests/e2e/ch2ch/incremental_one_shard ./tests/e2e/kafka2s3/time_based_partitioner ./tests/e2e/mysql2ch/replication ./tests/e2e/mysql2mysql/consistent_snapshot ./tests/e2e/mysql2mysql/pkeychanges ./tests/e2e/oracle2mysql/snapshot ./tests/e2e/pg2mock/debezium/debezium_replication_arr ./tests/e2e/pg2mock/slow_receiver ./tests/e2e/s32ch/snapshot_csv/plain ./tests/e2e/ydb2s3/snapshot"}
-          - {"name": "e2e-4", "yt": false, "e2e": true, "packages": "./tests/e2e/ch2ch/multi_db ./tests/e2e/kafka2ydb/replication ./tests/e2e/mysql2ch/replication_minimal ./tests/e2e/mysql2mysql/date_time ./tests/e2e/mysql2mysql/replace_fkey/test_per_table ./tests/e2e/oracle2pg/all_types ./tests/e2e/pg2mock/debezium/debezium_replication_replica_identity ./tests/e2e/pg2mock/strange_types ./tests/e2e/s32ch/snapshot_dynamojson ./tests/e2e/ydb2ydb/copy_type"}
-          - {"name": "e2e-5", "yt": false, "e2e": true, "packages": "./tests/e2e/ch2ch/snapshot ./tests/e2e/mongo2mock/slots ./tests/e2e/mysql2ch/sharded_snapshot ./tests/e2e/mysql2mysql/debezium/all_datatypes ./tests/e2e/mysql2mysql/replace_fkey/test_per_transaction ./tests/e2e/oracle2pg/clob ./tests/e2e/pg2mock/debezium/debezium_snapshot ./tests/e2e/pg2mock/subpartitioning ./tests/e2e/s32ch/snapshot_jsonline ./tests/e2e/ydb2ydb/debezium/snapshot_replication_serde_via_debezium_embedded_nulls"}
-          - {"name": "e2e-6", "yt": false, "e2e": true, "packages": "./tests/e2e/ch2ch/snapshot_test_csv_different_values ./tests/e2e/mongo2mock/tech_db_permission ./tests/e2e/mysql2ch/snapshot ./tests/e2e/mysql2mysql/debezium/all_datatypes_nohomo ./tests/e2e/mysql2mysql/scheme ./tests/e2e/oracle2pg/column_defaults ./tests/e2e/pg2mock/debezium/debezium_snapshot_arr ./tests/e2e/pg2mock/system_fields_adder_transformer ./tests/e2e/s32ch/snapshot_line ./tests/e2e/ydb2ydb/debezium/snapshot_replication_serde_via_debezium_external"}
-          - {"name": "e2e-7", "yt": false, "e2e": true, "packages": "./tests/e2e/ch_exactly_once_snapshot/clickhouse ./tests/e2e/mongo2mongo/add_db_on_snapshot ./tests/e2e/mysql2ch/snapshot_empty_table ./tests/e2e/mysql2mysql/debezium/all_datatypes_serde ./tests/e2e/mysql2mysql/skip_key_check ./tests/e2e/oracle2pg/date_timestamp_tz ./tests/e2e/pg2mock/debezium/time ./tests/e2e/pg2mysql/alters ./tests/e2e/s32ch/snapshot_parquet ./tests/e2e/ydb2ydb/debezium/snapshot_replication_serde_via_debezium_not_enriched"}
-          - {"name": "e2e-8", "yt": false, "e2e": true, "packages": "./tests/e2e/ch_exactly_once_snapshot/mongo ./tests/e2e/mongo2mongo/bson_obj_too_large ./tests/e2e/mysql2ch/snapshot_nofk ./tests/e2e/mysql2mysql/debezium/all_datatypes_serde_via_debezium_embedded ./tests/e2e/mysql2mysql/snapshot_and_repl_with_connection ./tests/e2e/oracle2pg/multiple_schemas ./tests/e2e/pg2mock/debezium/user_defined_types ./tests/e2e/pg2mysql/snapshot ./tests/e2e/sample2ch/replication ./tests/e2e/ydb2ydb/debezium/snapshot_serde_via_debezium_embedded"}
-          - {"name": "e2e-9", "yt": false, "e2e": true, "packages": "./tests/e2e/ch_exactly_once_snapshot/mysql ./tests/e2e/mongo2mongo/bson_order ./tests/e2e/mysql2kafka/debezium/replication ./tests/e2e/mysql2mysql/debezium/all_datatypes_serde_via_debezium_embedded_nulls ./tests/e2e/mysql2mysql/snapshot_without_pk ./tests/e2e/oracle2pg/number_to_int64 ./tests/e2e/pg2mock/exclude_tables ./tests/e2e/pg2s3/cleanup_replace ./tests/e2e/sample2ch/snapshot ./tests/e2e/ydb2ydb/debezium/snapshot_serde_via_debezium_embedded_nulls"}
-          - {"name": "e2e-10", "yt": false, "e2e": true, "packages": "./tests/e2e/ch_exactly_once_snapshot/oracle ./tests/e2e/mongo2mongo/db_rename ./tests/e2e/mysql2kafka/debezium/snapshot ./tests/e2e/mysql2mysql/debezium/all_datatypes_serde_via_debezium_external ./tests/e2e/mysql2mysql/tx_boundaries ./tests/e2e/oracle2pg/parallel_snapshot ./tests/e2e/pg2mock/hetero_parent_data ./tests/e2e/pg2s3/snapshot ./tests/e2e/sample2s3/snapshot_with_upload_error ./tests/e2e/ydb2ydb/debezium/snapshot_serde_via_debezium_embedded_olap"}
-          - {"name": "e2e-11", "yt": false, "e2e": true, "packages": "./tests/e2e/ch_exactly_once_snapshot/postgres ./tests/e2e/mongo2mongo/db_rename_rep ./tests/e2e/mysql2mock/debezium/debezium_replication ./tests/e2e/mysql2mysql/debezium/all_datatypes_serde_via_debezium_not_enriched ./tests/e2e/mysql2mysql/update ./tests/e2e/oracle2pg/replication ./tests/e2e/pg2mock/inherited_tables ./tests/e2e/pg2s3/snapshot_with_layout ./tests/e2e/ydb2ch/replication/add_column ./tests/e2e/ydb2ydb/filter_rows_by_ids"}
-          - {"name": "e2e-12", "yt": false, "e2e": true, "packages": "./tests/e2e/ch_exactly_once_snapshot/s3 ./tests/e2e/mongo2mongo/filter_rows_by_ids ./tests/e2e/mysql2mock/debezium/debezium_snapshot ./tests/e2e/mysql2mysql/debezium/num_limits_serde_via_debezium_embedded ./tests/e2e/mysql2mysql/update_cp1251 ./tests/e2e/oracle2pg/sharded_snapshot ./tests/e2e/pg2mock/inherited_tables_with_objects ./tests/e2e/pg2ydb/alters ./tests/e2e/ydb2ch/snapshot_and_replication ./tests/e2e/ydb2ydb/sharded_snapshot"}
-          - {"name": "e2e-13", "yt": false, "e2e": true, "packages": "./tests/e2e/ch_exactly_once_snapshot/ydb ./tests/e2e/mongo2mongo/mongo_pk_extender ./tests/e2e/mysql2mock/non_utf8_charset ./tests/e2e/mysql2mysql/float ./tests/e2e/mysql2mysql/update_minimal ./tests/e2e/oracle2pg/snapshot ./tests/e2e/pg2mock/json ./tests/e2e/pg2ydb/replication_sharded_lifecycle ./tests/e2e/ydb2mock/batch_splitter ./tests/e2e/ydb2ydb/snapshot"}
-          - {"name": "e2e-14", "yt": false, "e2e": true, "packages": "./tests/e2e/ch_exactly_once_snapshot/yt ./tests/e2e/mongo2mongo/replication ./tests/e2e/mysql2mock/timezone ./tests/e2e/mysql2mysql/geometry ./tests/e2e/mysql2mysql/update_unicode ./tests/e2e/oracle2pg/table_filter ./tests/e2e/pg2mock/list_tables ./tests/e2e/pg2ydb/replication_toasted ./tests/e2e/ydb2mock/copy_type ./tests/e2e/ydb2ydb/snapshot_and_replication"}
-          - {"name": "e2e-15", "yt": false, "e2e": true, "packages": "./tests/e2e/complex_flows/alters ./tests/e2e/mongo2mongo/replication_filter_test ./tests/e2e/mysql2mock/views ./tests/e2e/mysql2mysql/indexes_after_copy ./tests/e2e/mysql2mysql/view ./tests/e2e/oracle2pg/without_primary_key ./tests/e2e/pg2mock/logical_message ./tests/e2e/pg2ydb/snapshot_replication_pk_update ./tests/e2e/ydb2mock/custom_feed_update_replication ./tests/e2e/ydb2ydb/snapshot_serde"}
-          - {"name": "e2e-16", "yt": false, "e2e": true, "packages": "./tests/e2e/kafka2kafka/mirror ./tests/e2e/mongo2mongo/replication_update_model ./tests/e2e/mysql2mysql/alters ./tests/e2e/mysql2mysql/indexes_modes ./tests/e2e/mysql2pg/binary ./tests/e2e/pg2kafkamock/debezium_replication ./tests/e2e/pg2mock/problem_item_detector ./tests/e2e/s32ch/reader_nginx ./tests/e2e/ydb2mock/debezium/compare_snapshot_and_replication"}
-          - {"name": "e2e-17", "yt": false, "e2e": true, "packages": "./tests/e2e/kafka2kafka/multi_topic ./tests/e2e/mongo2mongo/rps/replication_source ./tests/e2e/mysql2mysql/binary ./tests/e2e/mysql2mysql/json ./tests/e2e/mysql2pg/snapshot_and_replication ./tests/e2e/pg2kafkamock/debezium_replication_transformer_filter_columns ./tests/e2e/pg2mock/replica_identity_full ./tests/e2e/s32ch/replication/gzip_polling ./tests/e2e/ydb2mock/debezium/debezium_snapshot"}
-          - {"name": "e2e-18", "yt": false, "e2e": true, "packages": "./tests/e2e/kafka2mongo/replication ./tests/e2e/mongo2mongo/sharding/to_sharded/document_key_updates ./tests/e2e/mysql2mysql/cascade_deletes/test_per_table ./tests/e2e/mysql2mysql/light ./tests/e2e/mysql2pg/snapshot_and_replication_with_conn ./tests/e2e/pg2mock/conn_amount/conn_amount_replica_only ./tests/e2e/pg2mock/retry_conn_leak ./tests/e2e/s32ch/replication/polling ./tests/e2e/ydb2mock/debezium/replication"}
-          - {"name": "e2e-19", "yt": false, "e2e": true, "packages": "./tests/e2e/kafka2mysql/filter_rows ./tests/e2e/mongo2mongo/sharding/to_sharded/nested_shard_key ./tests/e2e/mysql2mysql/cascade_deletes/test_per_transaction ./tests/e2e/mysql2mysql/light_all_datatypes ./tests/e2e/oracle2clickhouse/replication ./tests/e2e/pg2mock/conn_amount/conn_amount_snap_and_replica ./tests/e2e/pg2mock/slot_invalid ./tests/e2e/s32ch/replication/sqs ./tests/e2e/ydb2mock/incremental"}
-          - {"name": "e2e-20", "yt": false, "e2e": true, "packages": "./tests/e2e/kafka2mysql/replication ./tests/e2e/mongo2mongo/snapshot ./tests/e2e/mysql2mysql/cleanup_tables ./tests/e2e/mysql2mysql/medium ./tests/e2e/oracle2clickhouse/sharded_snapshot ./tests/e2e/pg2mock/conn_amount/conn_amount_snap_only ./tests/e2e/pg2mock/slot_monitor ./tests/e2e/s32ch/replication/thousands_csv_polling ./tests/e2e/ydb2mock/snapshot_and_replication_filter_table"}
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.discover.outputs.matrix }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Setup Go
+        uses: actions/setup-go@v5
         with:
-          persist-credentials: false
+          go-version-file: go.mod
+      - shell: bash
+        run: |
+          make build
+      - name: Discover test packages
+        id: discover
+        shell: python3 {0}
+        run: |
+          import json, os, subprocess
+          from collections import defaultdict
+          from pathlib import Path
+
+          # Keep broken packages in the matrix so they fail their own job.
+          template = '{{if or .TestGoFiles .XTestGoFiles .Error}}{{.Dir}}{{end}}'
+          dirs = subprocess.check_output(['go', 'list', '-e', '-f', template, './...'], text=True)
+          packages = {Path(d).relative_to(Path.cwd()).as_posix(): [] for d in dirs.splitlines()}
+
+          # Each reason lists exact package paths, optionally followed by TestName or TestName/Subtest.
+          for reason, entries in json.loads(Path('.github/test-exclusions.json').read_text()).items():
+              if not reason.strip() or not entries:
+                  raise ValueError('Test exclusions require entries and a reason')
+              for entry in entries:
+                  package, sep, test = entry.partition(' ')
+                  if package not in packages or (sep and not all(s.isidentifier() for s in test.split('/'))):
+                      raise ValueError(f'Invalid test exclusion: {entry}')
+                  if test:
+                      packages[package].append(test)
+                  else:
+                      del packages[package]
+                  print(f'Excluding {entry}: {reason}')
+
+          groups = defaultdict(dict)
+          for package, tests in sorted(packages.items()):
+              parts = package.split('/')
+              group = parts[0]
+              component = '/'.join(parts[:2])
+              if package.startswith(('pkg/providers/', 'tests/e2e/')):
+                  group = '/'.join(parts[:3])
+              elif component in ('pkg/container', 'pkg/worker', 'pkg/transformer'):
+                  group = component
+              elif parts[:3] == ['tests', 'canon', 'yt']:
+                  group = 'pkg/providers/yt'
+              groups[group]['./' + package] = tests
+
+          matrix = []
+          for group, targets in groups.items():
+              yt = group == 'pkg/providers/yt'
+              if group.startswith('tests/e2e/'):
+                  scenario = group.split('/')[-1]
+                  yt = 'yt' in scenario.split('2') or any('yt' in p.split('/') for p in targets)
+              matrix.append(dict(name=group, targets=targets, yt=yt))
+          if not matrix:
+              raise ValueError('No test packages found')
+          print(f'Running {len(packages)} packages in {len(matrix)} jobs')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print('matrix=' + json.dumps({'include': matrix}), file=output)
+
+  tests:
+    needs: build
+    name: tests / ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.build.outputs.matrix) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
@@ -87,42 +112,70 @@ jobs:
         run: |
           pg_dump --version
           psql --version
+      - uses: helm/kind-action@v1.15.2
+        if: matrix.name == 'pkg/container'
+        with:
+          version: "v0.26.0"
+          # Cluster is handled by the test code
+          install_only: true
       - shell: bash
         if: matrix.yt
         name: prepare local YT
         run: |
           go build -o binaries/lightexe ./pkg/providers/yt/lightexe/*.go
           docker compose -f pkg/providers/yt/recipe/docker-compose.yml up --wait --wait-timeout 120 yt-backend
-      - name: Test packages
+      - name: Run tests
+        shell: python3 {0}
         env:
-          PACKAGES: ${{ matrix.packages }}
-          USE_TESTCONTAINERS: "1"
+          TARGETS: ${{ toJSON(matrix.targets) }}
+          JOB_INDEX: ${{ strategy.job-index }}
+          TEST_KUBERNETES_INTEGRATION: ${{ matrix.name == 'pkg/container' && '1' || '' }}
+          YT_PROXY: ${{ matrix.yt && 'localhost:8180' || '' }}
+          TEST_DEPS_BINARY_PATH: ${{ github.workspace }}/binaries
           RECIPE_CLICKHOUSE_BIN: clickhouse
+          USE_TESTCONTAINERS: '1'
+          YA_TEST_RUNNER: '1'
         run: |
-          if [[ '${{ matrix.e2e }}' == 'true' ]]; then
-            export YA_TEST_RUNNER=1 TEST_DEPS_BINARY_PATH="$PWD/binaries"
-          fi
-          if [[ '${{ matrix.yt }}' == 'true' ]]; then export YT_PROXY=localhost:8180; fi
-          status=0
-          mkdir -p reports
-          for package in $PACKAGES; do
-            echo "::group::$package"
-            result=0
-            timeout --kill-after=30s 8m gotestsum --junitfile="reports/result${package//\//_}.xml"               --format standard-quiet --packages="$package" -- -timeout=4m > check.log 2>&1 || result=$?
-            echo "$package $result" | tee -a reports/summary.txt
-            if ((result)); then
-              status=1
-              head -c 2048 check.log
-              grep -m8 -E -i "error trace|error:|failed to|panic:|no such file|not found|refused|timeout" check.log | cut -c1-350 || true
-              tail -c 2048 check.log
-            fi
-            echo "::endgroup::"
-          done
-          exit "$status"
-      - name: Test results
-        if: always()
+          import json, os, subprocess
+          from pathlib import Path
+
+          # Separate processes release test containers and ports between packages.
+          failed = []
+          for i, (package, tests) in enumerate(json.loads(os.environ['TARGETS']).items()):
+              report = f"reports/{os.environ['JOB_INDEX']}-{i}.xml"
+              args = ['gotestsum', '--packages', package, '--junitfile', report,
+                      '--rerun-fails', '--format', 'github-actions', '--', '-timeout=15m']
+              if tests:
+                  patterns = ['/'.join(f'^{part}$' for part in test.split('/')) for test in tests]
+                  args.append('-skip=' + '|'.join(patterns))
+              if subprocess.run(args).returncode or not Path(report).is_file():
+                  failed.append(package)
+          if failed:
+              raise SystemExit('Failed packages: ' + ', '.join(failed))
+      - name: Upload Test Results
         uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: probe-${{ matrix.name }}
+          name: test-reports-${{ strategy.job-index }}
+          path: reports/*.xml
+          if-no-files-found: error
+
+  test-report:
+    needs: tests
+    name: test-report
+    if: always() && !contains(needs.*.result, 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download All Test Reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: test-reports-*
+          merge-multiple: true
           path: reports/
-          retention-days: 2
+      - name: Test Summary
+        uses: test-summary/action@v2
+        if: always()
+        with:
+          paths: "reports/*.xml"
