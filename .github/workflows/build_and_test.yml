@@ -26,56 +26,7 @@ jobs:
           make build
       - name: Discover test packages
         id: discover
-        shell: python3 {0}
-        run: |
-          import json, os, subprocess
-          from collections import defaultdict
-          from pathlib import Path
-
-          # Keep broken packages in the matrix so they fail their own job.
-          template = '{{if or .TestGoFiles .XTestGoFiles .Error}}{{.Dir}}{{end}}'
-          dirs = subprocess.check_output(['go', 'list', '-e', '-f', template, './...'], text=True)
-          packages = {Path(d).relative_to(Path.cwd()).as_posix(): [] for d in dirs.splitlines()}
-
-          # Each reason lists exact package paths, optionally followed by TestName or TestName/Subtest.
-          for reason, entries in json.loads(Path('.github/test-exclusions.json').read_text()).items():
-              if not reason.strip() or not entries:
-                  raise ValueError('Test exclusions require entries and a reason')
-              for entry in entries:
-                  package, sep, test = entry.partition(' ')
-                  if package not in packages or (sep and not all(s.isidentifier() for s in test.split('/'))):
-                      raise ValueError(f'Invalid test exclusion: {entry}')
-                  if test:
-                      packages[package].append(test)
-                  else:
-                      del packages[package]
-                  print(f'Excluding {entry}: {reason}')
-
-          groups = defaultdict(dict)
-          for package, tests in sorted(packages.items()):
-              parts = package.split('/')
-              group = parts[0]
-              component = '/'.join(parts[:2])
-              if package.startswith(('pkg/providers/', 'tests/e2e/')):
-                  group = '/'.join(parts[:3])
-              elif component in ('pkg/container', 'pkg/worker', 'pkg/transformer'):
-                  group = component
-              elif parts[:3] == ['tests', 'canon', 'yt']:
-                  group = 'pkg/providers/yt'
-              groups[group]['./' + package] = tests
-
-          matrix = []
-          for group, targets in groups.items():
-              yt = group == 'pkg/providers/yt'
-              if group.startswith('tests/e2e/'):
-                  scenario = group.split('/')[-1]
-                  yt = 'yt' in scenario.split('2') or any('yt' in p.split('/') for p in targets)
-              matrix.append(dict(name=group, targets=targets, yt=yt))
-          if not matrix:
-              raise ValueError('No test packages found')
-          print(f'Running {len(packages)} packages in {len(matrix)} jobs')
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-              print('matrix=' + json.dumps({'include': matrix}), file=output)
+        run: go run .github/tests.go matrix >> "$GITHUB_OUTPUT"
 
   tests:
     needs: build
@@ -125,7 +76,7 @@ jobs:
           go build -o binaries/lightexe ./pkg/providers/yt/lightexe/*.go
           docker compose -f pkg/providers/yt/recipe/docker-compose.yml up --wait --wait-timeout 120 yt-backend
       - name: Run tests
-        shell: python3 {0}
+        run: go run .github/tests.go run
         env:
           TARGETS: ${{ toJSON(matrix.targets) }}
           JOB_INDEX: ${{ strategy.job-index }}
@@ -135,23 +86,6 @@ jobs:
           RECIPE_CLICKHOUSE_BIN: clickhouse
           USE_TESTCONTAINERS: '1'
           YA_TEST_RUNNER: '1'
-        run: |
-          import json, os, subprocess
-          from pathlib import Path
-
-          # Separate processes release test containers and ports between packages.
-          failed = []
-          for i, (package, tests) in enumerate(json.loads(os.environ['TARGETS']).items()):
-              report = f"reports/{os.environ['JOB_INDEX']}-{i}.xml"
-              args = ['gotestsum', '--packages', package, '--junitfile', report,
-                      '--rerun-fails', '--format', 'github-actions', '--', '-timeout=15m']
-              if tests:
-                  patterns = ['/'.join(f'^{part}$' for part in test.split('/')) for test in tests]
-                  args.append('-skip=' + '|'.join(patterns))
-              if subprocess.run(args).returncode or not Path(report).is_file():
-                  failed.append(package)
-          if failed:
-              raise SystemExit('Failed packages: ' + ', '.join(failed))
       - name: Upload Test Results
         uses: actions/upload-artifact@v4
         if: always()
